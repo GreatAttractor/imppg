@@ -157,7 +157,7 @@ bool c_ImageAlignmentWorkerThread::SaveTranslatedOutputImage(const wxString& inp
     if (extension == "fit" || extension == "fits")
     {
         outputFileName.SetExt("fit");
-        saved = image.SaveToFile(ToFsPath(outputFileName.GetFullPath()), OutputBitDepth::Unchanged, OutputFileType::FITS);
+        saved = SaveFitsKeepingMetadata(image, ToFsPath(outputFileName.GetFullPath()), ToFsPath(inputFileName));
     }
     else
 #endif

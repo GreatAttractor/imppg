@@ -2,6 +2,8 @@
 
 #include <boost/test/unit_test.hpp>
 #include <filesystem>
+#include <fstream>
+#include <string>
 
 namespace
 {
@@ -76,5 +78,59 @@ BOOST_AUTO_TEST_CASE(LoadingPreservingValuesDoesNotClipFloatFits)
     BOOST_REQUIRE(clipped.has_value());
     BOOST_CHECK_EQUAL(clipped->GetRowAs<float>(0)[0], 0.0f);
     BOOST_CHECK_EQUAL(clipped->GetRowAs<float>(0)[SIZE - 1], 1.0f);
+}
+
+BOOST_AUTO_TEST_CASE(SavingKeepsMetadataAndRowOrder)
+{
+    const auto dir = std::filesystem::temp_directory_path();
+    const auto source = dir / "imppg_metadata_source.fits";
+    const auto output = dir / "imppg_metadata_output.fit";
+
+    // 2x2 8-bit image with a hand-written header
+    std::string header;
+    for (std::string card: {
+        "SIMPLE  =                    T",
+        "BITPIX  =                    8",
+        "NAXIS   =                    2",
+        "NAXIS1  =                    2",
+        "NAXIS2  =                    2",
+        "BZERO   =                  100",
+        "CRPIX1  =                  1.0",
+        "ROWORDER= 'TOP-DOWN'",
+        "DATE-OBS= '2000-01-02T03:04:05'",
+        "EXPTIME =                  0.5",
+        "GAIN    =                   71",
+        "HISTORY Stacked.",
+        "END"})
+    {
+        card.resize(80, ' ');
+        header += card;
+    }
+    header.resize(2880, ' ');
+    std::string data{"\x01\x02\x03\x04", 4};
+    data.resize(2880, '\0');
+    std::ofstream{source, std::ios::binary} << header << data;
+
+    c_Image image{2, 2, PixelFormat::PIX_MONO32F};
+    for (unsigned i = 0; i < 4; i++) { image.GetRowAs<float>(i / 2)[i % 2] = static_cast<float>(i); }
+
+    BOOST_REQUIRE(SaveFitsKeepingMetadata(image, output, source));
+
+    std::string saved(2880, '\0');
+    std::ifstream{output, std::ios::binary}.read(saved.data(), saved.size());
+    const auto reloaded = LoadImagePreservingValues(output);
+    std::filesystem::remove(source);
+    std::filesystem::remove(output);
+
+    for (const char* expected: {"ROWORDER= 'TOP-DOWN'", "DATE-OBS= '2000-01-02T03:04:05'", "EXPTIME ", "GAIN ",
+        "HISTORY Stacked.", "HISTORY Processed in ImPPG."})
+    {
+        BOOST_CHECK_MESSAGE(saved.find(expected) != std::string::npos, expected);
+    }
+    BOOST_CHECK(saved.find("BZERO") == std::string::npos);
+    BOOST_CHECK(saved.find("CRPIX1") == std::string::npos);
+
+    BOOST_REQUIRE(reloaded.has_value());
+    for (unsigned i = 0; i < 4; i++) { BOOST_CHECK_EQUAL(reloaded->GetRowAs<float>(i / 2)[i % 2], static_cast<float>(i)); }
 }
 #endif

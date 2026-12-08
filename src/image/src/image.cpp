@@ -47,6 +47,8 @@ File description:
   #include "tiff.h"
 #endif
 
+#include <string_view>
+
 #if USE_CFITSIO
 #include <fitsio.h>
 #endif
@@ -172,8 +174,86 @@ static std::string GetExtension(const fs::path& filePath)
 }
 
 #if USE_CFITSIO
+static std::optional<std::tuple<std::size_t, ModifiableUniquePtr>> LoadFileIntoBuffer(const fs::path& path)
+{
+    ModifiableUniquePtr buffer;
+    std::size_t bufferSize{0};
+    std::ifstream file{path, std::ios::binary};
+    if (!file.is_open()) { return std::nullopt; }
+    file.seekg(0, std::ios_base::end);
+    bufferSize = static_cast<std::size_t>(file.tellg());
+    buffer.Alloc(bufferSize);
+    file.seekg(0, std::ios_base::beg);
+    file.read(static_cast<char*>(buffer.GetData()), bufferSize);
+    if (!file.good()) { return std::nullopt; }
+    std::tuple<std::size_t, ModifiableUniquePtr> result{bufferSize, std::move(buffer)};
+    return result;
+}
+
+/// Appends to `dest` those header records of `source` which remain valid after the image is moved or cropped.
+static bool CopyFitsMetadata(const fs::path& source, fitsfile* dest)
+{
+    constexpr std::size_t BUF_SIZE_DELTA = 512 * 1024;
+
+    auto file_load_result = LoadFileIntoBuffer(source);
+    if (!file_load_result.has_value()) { return false; }
+    auto [bufferSize, buffer] = std::move(file_load_result.value());
+
+    FitsFileFinalizer fptr;
+    int status = 0;
+    fits_open_memfile(fptr.GetFilePtr(), "(ignored)", READONLY, buffer.GetBufPtr(), &bufferSize, BUF_SIZE_DELTA, &std::realloc, &status);
+
+    // skip HDUs without image data, the same as `LoadFitsImage` does
+    int naxis = 0;
+    while (0 == status)
+    {
+        fits_get_img_dim(fptr.GetFile(), &naxis, &status);
+        if (status || (naxis > 0 && naxis <= 3)) { break; }
+        int hduType{0};
+        fits_movrel_hdu(fptr.GetFile(), 1, &hduType, &status);
+    }
+
+    int numRecords = 0;
+    fits_get_hdrspace(fptr.GetFile(), &numRecords, nullptr, &status);
+
+    for (int i = 1; i <= numRecords && 0 == status; i++)
+    {
+        char record[FLEN_CARD];
+        fits_read_record(fptr.GetFile(), i, record, &status);
+        if (status) { break; }
+
+        switch (fits_get_keyclass(record))
+        {
+        // these describe the source's data layout, value encoding or pixel coordinates
+        case TYP_STRUC_KEY:
+        case TYP_CMPRS_KEY:
+        case TYP_SCAL_KEY:
+        case TYP_NULL_KEY:
+        case TYP_DIM_KEY:
+        case TYP_RANG_KEY:
+        case TYP_CKSUM_KEY:
+        case TYP_WCS_KEY:
+            continue;
+
+        default: break;
+        }
+
+        // standard comments, which cfitsio has already added to `dest`
+        const std::string_view recordView{record};
+        if (recordView.rfind("COMMENT   FITS (Flexible Image Transport System)", 0) == 0 ||
+            recordView.rfind("COMMENT   and Astrophysics'", 0) == 0)
+        {
+            continue;
+        }
+
+        fits_write_record(dest, record, &status);
+    }
+
+    return 0 == status;
+}
+
 // Only saving as mono is supported.
-static bool SaveAsFits(const IImageBuffer& buf, const fs::path& fname)
+static bool SaveAsFits(const IImageBuffer& buf, const fs::path& fname, const std::optional<fs::path>& metadataSource = std::nullopt)
 {
     if (NumChannels[static_cast<size_t>(buf.GetPixelFormat())] != 1) { return false; }
 
@@ -224,6 +304,7 @@ static bool SaveAsFits(const IImageBuffer& buf, const fs::path& fname)
     }
 
     fits_create_img(fptr.GetFile(), bitPix, 2, dimensions, &status);
+    if (metadataSource.has_value() && !CopyFitsMetadata(*metadataSource, fptr.GetFile())) { return false; }
     fits_write_history(fptr.GetFile(), "Processed in ImPPG.", &status);
     fits_write_img(fptr.GetFile(), datatype, 1, dimensions[0] * dimensions[1], array.get(), &status);
 
@@ -1408,22 +1489,6 @@ void NormalizeFpImage(c_Image& img, float minLevel, float maxLevel)
 }
 
 #if USE_CFITSIO
-static std::optional<std::tuple<std::size_t, ModifiableUniquePtr>> LoadFileIntoBuffer(const fs::path& path)
-{
-    ModifiableUniquePtr buffer;
-    std::size_t bufferSize{0};
-    std::ifstream file{path, std::ios::binary};
-    if (!file.is_open()) { return std::nullopt; }
-    file.seekg(0, std::ios_base::end);
-    bufferSize = static_cast<std::size_t>(file.tellg());
-    buffer.Alloc(bufferSize);
-    file.seekg(0, std::ios_base::beg);
-    file.read(static_cast<char*>(buffer.GetData()), bufferSize);
-    if (!file.good()) { return std::nullopt; }
-    std::tuple<std::size_t, ModifiableUniquePtr> result{bufferSize, std::move(buffer)};
-    return result;
-}
-
 std::optional<c_Image> LoadFitsImage(const fs::path& fname, bool normalize, bool preserveValues)
 {
     constexpr std::size_t BUF_SIZE_DELTA = 512 * 1024;
@@ -1670,6 +1735,13 @@ std::optional<c_Image> LoadImagePreservingValues(
 {
     return LoadImage(fname, destFmt, errorMsg, false, true);
 }
+
+#if USE_CFITSIO
+bool SaveFitsKeepingMetadata(const c_Image& image, const fs::path& fname, const fs::path& metadataSource)
+{
+    return SaveAsFits(image.GetBuffer(), fname, metadataSource);
+}
+#endif
 
 std::optional<c_Image> LoadImageFileAs32f(
     const fs::path& fname,

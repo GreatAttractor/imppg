@@ -434,6 +434,15 @@ std::optional<c_Image> LoadFitsImage(
     /// If true, floating-point pixel values are returned as stored (and `normalize` is ignored).
     bool preserveValues = false
 );
+
+/// Saves a mono image as FITS, copying header keywords from another FITS file.
+/** Keywords describing data layout, value encoding or pixel coordinates (including WCS) are not copied,
+    as they may not apply to `image`. */
+bool SaveFitsKeepingMetadata(
+    const c_Image& image,
+    const std::filesystem::path& fname,
+    const std::filesystem::path& metadataSource
+);
 #endif
 
 /// Returns (width, height).
