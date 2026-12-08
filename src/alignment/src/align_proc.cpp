@@ -89,12 +89,7 @@ ImageAccessor GetInputImageByIndex(
     return std::visit(Overload{
         [&](const wxArrayString& fnames) {
             //FIXME: on empty error message, put sth generic there
-            auto loadResult = LoadImage(
-                ToFsPath(fnames[index]),
-                std::nullopt,
-                fileLoadErrorMsg,
-                false
-            );
+            auto loadResult = LoadImagePreservingValues(ToFsPath(fnames[index]), fileLoadErrorMsg);
             if (!loadResult) { return ImageAccessor{}; }
             c_Image srcImage{std::move(loadResult.value())};
             return ImageAccessor{std::move(srcImage)};
@@ -934,7 +929,7 @@ void c_ImageAlignmentWorkerThread::LimbAlignment()
             Ty = boost::math::round(Ty);
         }
 
-        auto loadResult = LoadImage(ToFsPath((*fnames)[i]), std::nullopt, &m_ErrorMessage, false);
+        auto loadResult = LoadImagePreservingValues(ToFsPath((*fnames)[i]), &m_ErrorMessage);
         if (!loadResult) { return; }
 
         const c_Image output = CreateTranslatedOutput(loadResult.value(), outputWidth, outputHeight, Tx, Ty);

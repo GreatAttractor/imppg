@@ -415,11 +415,21 @@ std::optional<c_Image> LoadImage(
     bool normalizeFITSvalues = false
 );
 
+/// Loads an image without altering its pixel values: floating-point FITS data is neither clipped nor normalized.
+/** Intended for operations which only move pixels around (e.g., alignment). The result of loading
+    a floating-point image may contain values outside [0; 1]. */
+std::optional<c_Image> LoadImagePreservingValues(
+    const std::filesystem::path& fname, ///< Full path (including file name and extension).
+    std::string* errorMsg = nullptr     ///< If not null, may receive an error message (if any).
+);
+
 #if USE_CFITSIO
 /// Loads an image from a FITS file; the result's pixel format will be PIX_MONO8, PIX_MONO16 or PIX_MONO32F.
 std::optional<c_Image> LoadFitsImage(
     const std::filesystem::path& fname,
-    bool normalize ///< If true, floating-point pixel values will be normalized so that the highest value becomes 1.0.
+    bool normalize, ///< If true, floating-point pixel values will be normalized so that the highest value becomes 1.0.
+    /// If true, floating-point pixel values are returned as stored (and `normalize` is ignored).
+    bool preserveValues = false
 );
 #endif
 

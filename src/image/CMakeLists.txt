@@ -28,6 +28,8 @@ if(USE_CFITSIO EQUAL 1)
     target_link_libraries(image PRIVATE ${CFITSIO_LIBRARIES})
 endif()
 
+add_subdirectory(test)
+
 if(USE_FREEIMAGE EQUAL 1)
     # Cannot do `pkg_check_modules` on `freeimage`; as of FreeImage 3.18.0, there is no `.pc` file provided (checked in MSYS2 and Fedora 29)
     target_link_libraries(image PRIVATE freeimage)
