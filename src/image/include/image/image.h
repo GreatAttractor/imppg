@@ -412,14 +412,36 @@ std::optional<c_Image> LoadImage(
     ///If not null, may receive an error message (if any).
     std::string* errorMsg = nullptr,
     /// If true, floating-points values read from a FITS file are normalized, so that the highest becomes 1.0.
-    bool normalizeFITSvalues = false
+    bool normalizeFITSvalues = false,
+    /// If true, floating-points values read from a FITS file are returned as stored (`normalizeFITSvalues` is ignored).
+    bool preserveFITSvalues = false
+);
+
+/// Loads an image without altering its pixel values: floating-point FITS data is neither clipped nor normalized.
+/** Intended for operations which only move pixels around (e.g., alignment). The result of loading
+    a floating-point image may contain values outside [0; 1]. */
+std::optional<c_Image> LoadImagePreservingValues(
+    const std::filesystem::path& fname, ///< Full path (including file name and extension).
+    std::string* errorMsg = nullptr,    ///< If not null, may receive an error message (if any).
+    std::optional<PixelFormat> destFmt = std::nullopt ///< Pixel format to convert to; can be one of PIX_MONO8, PIX_MONO32F.
 );
 
 #if USE_CFITSIO
 /// Loads an image from a FITS file; the result's pixel format will be PIX_MONO8, PIX_MONO16 or PIX_MONO32F.
 std::optional<c_Image> LoadFitsImage(
     const std::filesystem::path& fname,
-    bool normalize ///< If true, floating-point pixel values will be normalized so that the highest value becomes 1.0.
+    bool normalize, ///< If true, floating-point pixel values will be normalized so that the highest value becomes 1.0.
+    /// If true, floating-point pixel values are returned as stored (and `normalize` is ignored).
+    bool preserveValues = false
+);
+
+/// Saves a mono image as FITS, copying header keywords from another FITS file.
+/** Keywords describing data layout, value encoding or pixel coordinates (including WCS) are not copied,
+    as they may not apply to `image`. */
+bool SaveFitsKeepingMetadata(
+    const c_Image& image,
+    const std::filesystem::path& fname,
+    const std::filesystem::path& metadataSource
 );
 #endif
 

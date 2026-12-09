@@ -89,12 +89,7 @@ ImageAccessor GetInputImageByIndex(
     return std::visit(Overload{
         [&](const wxArrayString& fnames) {
             //FIXME: on empty error message, put sth generic there
-            auto loadResult = LoadImage(
-                ToFsPath(fnames[index]),
-                std::nullopt,
-                fileLoadErrorMsg,
-                false
-            );
+            auto loadResult = LoadImagePreservingValues(ToFsPath(fnames[index]), fileLoadErrorMsg);
             if (!loadResult) { return ImageAccessor{}; }
             c_Image srcImage{std::move(loadResult.value())};
             return ImageAccessor{std::move(srcImage)};
@@ -162,7 +157,7 @@ bool c_ImageAlignmentWorkerThread::SaveTranslatedOutputImage(const wxString& inp
     if (extension == "fit" || extension == "fits")
     {
         outputFileName.SetExt("fit");
-        saved = image.SaveToFile(ToFsPath(outputFileName.GetFullPath()), OutputBitDepth::Unchanged, OutputFileType::FITS);
+        saved = SaveFitsKeepingMetadata(image, ToFsPath(outputFileName.GetFullPath()), ToFsPath(inputFileName));
     }
     else
 #endif
@@ -245,8 +240,7 @@ void c_ImageAlignmentWorkerThread::PhaseCorrelationAlignment()
     if (!DetermineTranslationVectors(Nwidth, Nheight, m_Parameters.inputs,
         translation, bbox, &m_ErrorMessage, m_Parameters.subpixelAlignment,
         [this](int imgIdx, float tX, float tY) { PhaseCorrImgTranslationCallback(imgIdx, tX, tY); },
-        [this]() { return IsAbortRequested(); },
-        m_Parameters.normalizeFitsValues
+        [this]() { return IsAbortRequested(); }
     ))
     {
         return;
@@ -934,7 +928,7 @@ void c_ImageAlignmentWorkerThread::LimbAlignment()
             Ty = boost::math::round(Ty);
         }
 
-        auto loadResult = LoadImage(ToFsPath((*fnames)[i]), std::nullopt, &m_ErrorMessage, false);
+        auto loadResult = LoadImagePreservingValues(ToFsPath((*fnames)[i]), &m_ErrorMessage);
         if (!loadResult) { return; }
 
         const c_Image output = CreateTranslatedOutput(loadResult.value(), outputWidth, outputHeight, Tx, Ty);
