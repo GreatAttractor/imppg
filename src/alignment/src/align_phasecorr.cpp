@@ -248,8 +248,7 @@ bool DetermineTranslationVectors(
         /// Called after determining an image's translation; argument: index of the current image
         bool subpixelAlignment,
         std::function<void (int, float, float)> progressCallback, ///< Called after determining translation of an image; arguments: image index, trans. vector
-        std::function<bool ()> checkAbort, ///< Called periodically to check if there was an "abort processing" request
-        bool normalizeFitsValues
+        std::function<bool ()> checkAbort ///< Called periodically to check if there was an "abort processing" request
 )
 {
     bool result = true;
@@ -280,10 +279,11 @@ bool DetermineTranslationVectors(
         IMPPG_ASSERT(fnames.Count() > idx);
         Log::Print(wxString::Format("Loading %s... ", fnames[idx]));
         std::string localErrorMsg;
-        const auto loadResult = LoadImageFileAsMono32f(
+        // phase correlation does not depend on the absolute pixel values (the cross-power spectrum is normalized)
+        const auto loadResult = LoadImagePreservingValues(
             ToFsPath(fnames[idx]),
-            normalizeFitsValues,
-            &localErrorMsg
+            &localErrorMsg,
+            PixelFormat::PIX_MONO32F
         );
         Log::Print("done.\n");
         if (!loadResult)
