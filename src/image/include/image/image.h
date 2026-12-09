@@ -412,7 +412,9 @@ std::optional<c_Image> LoadImage(
     ///If not null, may receive an error message (if any).
     std::string* errorMsg = nullptr,
     /// If true, floating-points values read from a FITS file are normalized, so that the highest becomes 1.0.
-    bool normalizeFITSvalues = false
+    bool normalizeFITSvalues = false,
+    /// If true, floating-points values read from a FITS file are returned as stored (`normalizeFITSvalues` is ignored).
+    bool preserveFITSvalues = false
 );
 
 /// Loads an image without altering its pixel values: floating-point FITS data is neither clipped nor normalized.
@@ -420,7 +422,8 @@ std::optional<c_Image> LoadImage(
     a floating-point image may contain values outside [0; 1]. */
 std::optional<c_Image> LoadImagePreservingValues(
     const std::filesystem::path& fname, ///< Full path (including file name and extension).
-    std::string* errorMsg = nullptr     ///< If not null, may receive an error message (if any).
+    std::string* errorMsg = nullptr,    ///< If not null, may receive an error message (if any).
+    std::optional<PixelFormat> destFmt = std::nullopt ///< Pixel format to convert to; can be one of PIX_MONO8, PIX_MONO32F.
 );
 
 #if USE_CFITSIO

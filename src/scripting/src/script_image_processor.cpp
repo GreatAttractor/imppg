@@ -253,9 +253,7 @@ void ScriptImageProcessor::OnAlignImages(
         }
         return files;
     }();
-    // Used only for determining the translations; without it, FITS values above 1.0 would be clipped.
-    // The saved images always keep their original values.
-    alignParams.normalizeFitsValues = true;
+    alignParams.normalizeFitsValues = false;
     alignParams.outputDir = call.outputDir.native();
     alignParams.outputFNameSuffix = call.outputFNameSuffix;
 

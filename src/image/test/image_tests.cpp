@@ -61,11 +61,16 @@ BOOST_AUTO_TEST_CASE(LoadingPreservingValuesDoesNotClipFloatFits)
 
     const auto preserved = LoadImagePreservingValues(path);
     const auto clipped = LoadImage(path, std::nullopt, nullptr, false);
+    const auto asMono32f = LoadImagePreservingValues(path, nullptr, PixelFormat::PIX_MONO32F);
     std::filesystem::remove(path);
 
     BOOST_REQUIRE(preserved.has_value());
     BOOST_CHECK_EQUAL(preserved->GetRowAs<float>(0)[0], -5.0f);
     BOOST_CHECK_EQUAL(preserved->GetRowAs<float>(0)[SIZE - 1], 50000.0f);
+
+    // conversion to 32-bit floating-point keeps the values as well
+    BOOST_REQUIRE(asMono32f.has_value());
+    BOOST_CHECK_EQUAL(asMono32f->GetRowAs<float>(0)[SIZE - 1], 50000.0f);
 
     // regular loading still limits values to [0; 1]
     BOOST_REQUIRE(clipped.has_value());

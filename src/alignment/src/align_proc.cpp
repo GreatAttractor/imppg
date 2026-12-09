@@ -240,8 +240,7 @@ void c_ImageAlignmentWorkerThread::PhaseCorrelationAlignment()
     if (!DetermineTranslationVectors(Nwidth, Nheight, m_Parameters.inputs,
         translation, bbox, &m_ErrorMessage, m_Parameters.subpixelAlignment,
         [this](int imgIdx, float tX, float tY) { PhaseCorrImgTranslationCallback(imgIdx, tX, tY); },
-        [this]() { return IsAbortRequested(); },
-        m_Parameters.normalizeFitsValues
+        [this]() { return IsAbortRequested(); }
     ))
     {
         return;

@@ -1568,7 +1568,9 @@ std::optional<c_Image> LoadImage(
     std::optional<PixelFormat> destFmt, ///< Pixel format to convert to; can be one of PIX_MONO8, PIX_MONO32F.
     std::string* errorMsg, ///< If not null, may receive an error message (if any).
     /// If true, floating-points values read from a FITS file are normalized, so that the highest becomes 1.0.
-    bool normalizeFITSvalues
+    bool normalizeFITSvalues,
+    /// If true, floating-points values read from a FITS file are returned as stored (`normalizeFITSvalues` is ignored).
+    bool preserveFITSvalues
 )
 {
     if (errorMsg)
@@ -1579,7 +1581,7 @@ std::optional<c_Image> LoadImage(
 #if USE_CFITSIO
     if (extension == "fit" || extension == "fits")
     {
-        std::optional<c_Image> result = LoadFitsImage(fname, normalizeFITSvalues);
+        std::optional<c_Image> result = LoadFitsImage(fname, normalizeFITSvalues, preserveFITSvalues);
         if (result.has_value())
         {
             if (!destFmt.has_value() || result->GetPixelFormat() == destFmt.value())
@@ -1660,18 +1662,13 @@ std::optional<c_Image> LoadImage(
 #endif
 }
 
-std::optional<c_Image> LoadImagePreservingValues(const fs::path& fname, std::string* errorMsg)
+std::optional<c_Image> LoadImagePreservingValues(
+    const fs::path& fname,
+    std::string* errorMsg,
+    std::optional<PixelFormat> destFmt
+)
 {
-#if USE_CFITSIO
-    const auto extension = GetExtension(fname);
-    if (extension == "fit" || extension == "fits")
-    {
-        if (errorMsg) { *errorMsg = ""; }
-        return LoadFitsImage(fname, false, true);
-    }
-#endif
-
-    return LoadImage(fname, std::nullopt, errorMsg);
+    return LoadImage(fname, destFmt, errorMsg, false, true);
 }
 
 std::optional<c_Image> LoadImageFileAs32f(
