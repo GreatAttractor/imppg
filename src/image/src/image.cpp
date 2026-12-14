@@ -1129,10 +1129,10 @@ void c_Image::Copy(const c_Image& src, c_Image& dest, unsigned srcX, unsigned sr
     }
 }
 
-inline float ClampLuminance(float val, float maxVal)
+inline float ClampLuminance(float val, float minVal, float maxVal)
 {
-    if (val < 0.0f)
-        return 0.0f;
+    if (val < minVal)
+        return minVal;
     else if (val > maxVal)
         return maxVal;
     else
@@ -1251,6 +1251,7 @@ void ResizeAndTranslateImpl(
 
         // Second, perform cubic interpolation inside the target area.
 
+        float minLum = 0.0f;
         float maxLum = 0.0f;
         switch (srcImg.GetPixelFormat())
         {
@@ -1267,7 +1268,22 @@ void ResizeAndTranslateImpl(
         case PixelFormat::PIX_MONO32F:
         case PixelFormat::PIX_RGB32F:
         case PixelFormat::PIX_RGBA32F:
-            maxLum = 1.0f; break;
+        {
+            // Floating-point data is not necessarily within [0; 1] (see `LoadImagePreservingValues`),
+            // so extend the range to cover the source values.
+            maxLum = 1.0f;
+            const std::size_t numValues = srcImg.GetWidth() * NumChannels[static_cast<size_t>(srcImg.GetPixelFormat())];
+            for (unsigned y = 0; y < srcImg.GetHeight(); y++)
+            {
+                const float* row = srcImg.GetRowAs<float>(y);
+                for (std::size_t x = 0; x < numValues; x++)
+                {
+                    minLum = std::min(minLum, row[x]);
+                    maxLum = std::max(maxLum, row[x]);
+                }
+            }
+            break;
+        }
 
         default: IMPPG_ABORT();
         }
@@ -1307,7 +1323,7 @@ void ResizeAndTranslateImpl(
                     }
 
                     // Perform the final vertical (column) interpolation of the 4 horizontal (row) values interpolated previously
-                    destImg.GetRowAs<Lum_t>(row)[col*numChannels + ch] = static_cast<Lum_t>(ClampLuminance(InterpolateCubic(yOfsFrac, yvals[0], yvals[1], yvals[2], yvals[3]), maxLum));
+                    destImg.GetRowAs<Lum_t>(row)[col*numChannels + ch] = static_cast<Lum_t>(ClampLuminance(InterpolateCubic(yOfsFrac, yvals[0], yvals[1], yvals[2], yvals[3]), minLum, maxLum));
                 }
             }
         }
@@ -1408,7 +1424,7 @@ static std::optional<std::tuple<std::size_t, ModifiableUniquePtr>> LoadFileIntoB
     return result;
 }
 
-std::optional<c_Image> LoadFitsImage(const fs::path& fname, bool normalize)
+std::optional<c_Image> LoadFitsImage(const fs::path& fname, bool normalize, bool preserveValues)
 {
     constexpr std::size_t BUF_SIZE_DELTA = 512 * 1024;
 
@@ -1492,7 +1508,7 @@ std::optional<c_Image> LoadFitsImage(const fs::path& fname, bool normalize)
     if (status) { return std::nullopt; }
 
 
-    if (destType == TFLOAT)
+    if (destType == TFLOAT && !preserveValues)
     {
         // If any value is < 0, set it to 0. If all remaining values are <= 1.0,
         // leave them unchanged. If the maximum value is > 1.0, scale everything down
@@ -1552,7 +1568,9 @@ std::optional<c_Image> LoadImage(
     std::optional<PixelFormat> destFmt, ///< Pixel format to convert to; can be one of PIX_MONO8, PIX_MONO32F.
     std::string* errorMsg, ///< If not null, may receive an error message (if any).
     /// If true, floating-points values read from a FITS file are normalized, so that the highest becomes 1.0.
-    bool normalizeFITSvalues
+    bool normalizeFITSvalues,
+    /// If true, floating-points values read from a FITS file are returned as stored (`normalizeFITSvalues` is ignored).
+    bool preserveFITSvalues
 )
 {
     if (errorMsg)
@@ -1563,7 +1581,7 @@ std::optional<c_Image> LoadImage(
 #if USE_CFITSIO
     if (extension == "fit" || extension == "fits")
     {
-        std::optional<c_Image> result = LoadFitsImage(fname, normalizeFITSvalues);
+        std::optional<c_Image> result = LoadFitsImage(fname, normalizeFITSvalues, preserveFITSvalues);
         if (result.has_value())
         {
             if (!destFmt.has_value() || result->GetPixelFormat() == destFmt.value())
@@ -1642,6 +1660,15 @@ std::optional<c_Image> LoadImage(
             return newImg.value();
         }
 #endif
+}
+
+std::optional<c_Image> LoadImagePreservingValues(
+    const fs::path& fname,
+    std::string* errorMsg,
+    std::optional<PixelFormat> destFmt
+)
+{
+    return LoadImage(fname, destFmt, errorMsg, false, true);
 }
 
 std::optional<c_Image> LoadImageFileAs32f(
