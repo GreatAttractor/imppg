@@ -543,6 +543,14 @@ void c_CpuAndBitmapsProcessing::StartProcessing()
         return;
     }
 
+    // The previous worker thread may have already reported its completion, but not exited yet; `m_Worker` must not be
+    // replaced (and the previous `wxThread` object destroyed) before it does.
+    if (m_Worker)
+    {
+        m_Worker->Wait();
+        m_Worker.reset();
+    }
+
     m_ProcessingScheduled = false;
 
     // Make sure that if there are outdated thread events out there, they will be recognized
