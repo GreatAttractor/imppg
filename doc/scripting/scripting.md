@@ -4,6 +4,16 @@ All ImPPG's image processing facilities can be invoked from a script written in 
 
 A script can be loaded and run via the `File` / `Run script...` menu option.
 
+A script can be also run without opening any window, e.g., as a part of an automated workflow:
+
+```
+imppg --run-script /path/to/script.lua
+```
+
+(On macOS, use the executable inside the application bundle: `ImPPG.app/Contents/MacOS/ImPPG`.)
+
+Messages from `imppg.print` and lines of the form `progress: 0.25` are written to the standard output, warnings and errors to the standard error. The exit code is 0 if the script succeeded, and non-zero otherwise. Images are always processed using the CPU back end, regardless of the setting in ImPPG's preferences; the preference on normalizing FITS pixel values is honored.
+
 # Examples
 
 ## Process and save a single image using an existing settings file
