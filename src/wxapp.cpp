@@ -27,6 +27,10 @@ File description:
 #include <wx/filename.h>
 #include <wx/msgdlg.h>
 #ifdef __APPLE__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include <ApplicationServices/ApplicationServices.h>
+#pragma clang diagnostic pop
 #include <wx/stdpaths.h>
 #endif
 #ifdef __WXMSW__
@@ -66,9 +70,22 @@ std::optional<wxString> c_MyApp::GetHeadlessScriptPath() const
 }
 
 #ifdef __WXOSX__
+bool c_MyApp::Initialize(int& argc, wxChar** argv)
+{
+#if ENABLE_SCRIPTING
+    if (argc > 1 && wxString{argv[1]} == "--run-script")
+    {
+        // An executable started from an app bundle gets a Dock icon by default; has to be prevented before Cocoa starts.
+        const ProcessSerialNumber self{0, kCurrentProcess};
+        TransformProcessType(&self, kProcessTransformToBackgroundApplication);
+    }
+#endif
+    return wxApp::Initialize(argc, argv);
+}
+
 bool c_MyApp::OSXIsGUIApplication()
 {
-    // without this, a headless run would show a Dock icon and take the focus
+    // without this, wxWidgets would request a Dock icon and take the focus also in a headless run
     return !GetHeadlessScriptPath().has_value();
 }
 #endif

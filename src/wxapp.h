@@ -54,6 +54,8 @@ class c_MyApp: public wxApp
     int OnRun() override;
     int OnExit() override;
 #ifdef __WXOSX__
+    bool Initialize(int& argc, wxChar** argv) override;
+
     bool OSXIsGUIApplication() override;
 #endif
     void OnUnhandledException() override;
