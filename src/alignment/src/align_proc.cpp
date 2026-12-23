@@ -257,6 +257,12 @@ void c_ImageAlignmentWorkerThread::PhaseCorrelationAlignment()
 
     Rectangle_t imgIntersection = DetermineImageIntersection(Nwidth, Nheight, translation, imgSize);
 
+    if (imgIntersection.width <= 0 || imgIntersection.height <= 0)
+    {
+        m_ErrorMessage = _("The images do not seem to overlap.");
+        return;
+    }
+
     // Iterate again over all images, load, pad to the bounding box size or crop to intersection, translate and save
 
     int outputWidth = m_Parameters.cropMode == CropMode::CROP_TO_INTERSECTION ? imgIntersection.width : bbox.width;

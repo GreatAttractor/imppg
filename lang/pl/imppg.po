@@ -964,3 +964,6 @@ msgstr "Oczekiwanie na zakończenie skryptu..."
 
 msgid "script interrupted by user"
 msgstr "skrypt przerwany przez użytkownika"
+
+msgid "The images do not seem to overlap."
+msgstr "Nie wydaje się, by obrazy miały część wspólną."
