@@ -253,7 +253,7 @@ void ScriptImageProcessor::OnAlignImages(
         }
         return files;
     }();
-    alignParams.normalizeFitsValues = false;
+    alignParams.normalizeFitsValues = m_NormalizeFitsValues;
     alignParams.outputDir = call.outputDir.native();
     alignParams.outputFNameSuffix = call.outputFNameSuffix;
 
