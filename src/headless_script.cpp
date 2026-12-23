@@ -39,7 +39,7 @@ bool HeadlessScript::Start(const wxString& scriptPath)
     auto scriptStream = std::make_unique<std::ifstream>(ToFsPath(scriptPath), std::ios::binary);
     if (!scriptStream->is_open())
     {
-        std::cerr << "error: failed to open script file " << scriptPath.ToStdString(wxConvUTF8) << std::endl;
+        std::cerr << "error: failed to open script file " << scriptPath.utf8_str().data() << std::endl;
         return false;
     }
 
@@ -100,7 +100,7 @@ void HeadlessScript::OnRunnerMessage(wxThreadEvent& event)
         },
 
         [&](const contents::PrintMessage& contents) {
-            std::cout << contents.message.ToStdString(wxConvUTF8) << std::endl;
+            std::cout << contents.message.utf8_str().data() << std::endl;
         },
 
         [&](const auto& contents) {
