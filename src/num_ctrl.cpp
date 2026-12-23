@@ -68,9 +68,11 @@ c_NumericalCtrl::c_NumericalCtrl(wxWindow* parent, int id,
     wxSizer* szSpinCtrl = new wxBoxSizer(wxHORIZONTAL);
     m_Label.Create(this, wxID_ANY, label);
     szSpinCtrl->Add(&m_Label, 0, wxALIGN_CENTER_VERTICAL | wxALL, BORDER);
-    m_SpinCtrl = new wxSpinCtrlDouble(this, wxID_ANY, wxString::Format("%f", initialVal),
+    // The value must not be given as text: it would have to use the decimal separator of the user's region.
+    m_SpinCtrl = new wxSpinCtrlDouble(this, wxID_ANY, wxEmptyString,
         wxDefaultPosition, wxDefaultSize, wxSP_ARROW_KEYS | wxTE_PROCESS_ENTER, minVal, maxVal, initialVal, spinCtrlStep);
     m_SpinCtrl->SetDigits(numDigits);
+    m_SpinCtrl->SetValue(initialVal); // the one given above may have been rounded to fewer digits
     m_SpinCtrl->Bind(wxEVT_SPINCTRLDOUBLE, &c_NumericalCtrl::OnSpinEvent, this);
 #ifdef __WXMSW__
 	// On MS Windows, wxWidgets 3.0.2, the control doesn't generate EVT_SPINCTRLDOUBLE on Enter;
