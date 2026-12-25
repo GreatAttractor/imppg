@@ -25,9 +25,15 @@ File description:
 #define WXAPP_H_
 
 #include <fstream>
+#include <memory>
+#include <optional>
 #include <wx/app.h>
 #include <wx/fileconf.h>
 #include <wx/intl.h>
+
+#if ENABLE_SCRIPTING
+namespace scripting { class HeadlessScript; }
+#endif
 
 class c_MyApp: public wxApp
 {
@@ -37,11 +43,27 @@ class c_MyApp: public wxApp
     wxLanguage m_Language; ///< Language specified by user
     wxLocale m_Locale; ///< Locale to be used
 
+#if ENABLE_SCRIPTING
+    std::unique_ptr<scripting::HeadlessScript> m_HeadlessScript; ///< Non-null if started with `--run-script`.
+#endif
+
+    /// Returns the path given after `--run-script`; empty string if the path is missing.
+    std::optional<wxString> GetHeadlessScriptPath() const;
+
     bool OnInit() override;
+    int OnRun() override;
     int OnExit() override;
+#ifdef __WXOSX__
+    bool Initialize(int& argc, wxChar** argv) override;
+
+    bool OSXIsGUIApplication() override;
+#endif
     void OnUnhandledException() override;
 
 public:
+    c_MyApp();
+    ~c_MyApp() override;
+
     /// Returns current UI language
     wxLanguage GetLanguage() { return m_Language; }
 };

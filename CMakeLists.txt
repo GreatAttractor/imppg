@@ -160,7 +160,7 @@ endif()
 
 if(ENABLE_SCRIPTING EQUAL 1)
     target_compile_definitions(imppg PRIVATE ENABLE_SCRIPTING=1)
-    target_sources(imppg PRIVATE src/script_dialog.cpp)
+    target_sources(imppg PRIVATE src/headless_script.cpp src/script_dialog.cpp)
 endif()
 
 add_subdirectory(src/alignment)

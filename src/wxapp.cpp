@@ -21,11 +21,16 @@ File description:
     wxWidgets application implementation.
 */
 
+#include <iostream>
 #include <wx/log.h>
 #include <wx/tooltip.h>
 #include <wx/filename.h>
 #include <wx/msgdlg.h>
 #ifdef __APPLE__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include <ApplicationServices/ApplicationServices.h>
+#pragma clang diagnostic pop
 #include <wx/stdpaths.h>
 #endif
 #ifdef __WXMSW__
@@ -36,6 +41,9 @@ File description:
 #include "wxapp.h"
 #include "appconfig.h"
 #include "cursors.h"
+#if ENABLE_SCRIPTING
+#include "headless_script.h"
+#endif
 #include "logging.h"
 #include "main_window.h"
 #if USE_FREEIMAGE
@@ -46,8 +54,63 @@ File description:
 #endif
 #endif
 
+// Defined here, where `HeadlessScript` is a complete type.
+c_MyApp::c_MyApp() = default;
+c_MyApp::~c_MyApp() = default;
+
+std::optional<wxString> c_MyApp::GetHeadlessScriptPath() const
+{
+#if ENABLE_SCRIPTING
+    if (argc > 1 && argv[1] == "--run-script")
+    {
+        return argc > 2 ? argv[2] : wxString{};
+    }
+#endif
+    return std::nullopt;
+}
+
+#ifdef __WXOSX__
+bool c_MyApp::Initialize(int& argc, wxChar** argv)
+{
+#if ENABLE_SCRIPTING
+    if (argc > 1 && wxString{argv[1]} == "--run-script")
+    {
+        // An executable started from an app bundle gets a Dock icon by default; has to be prevented before Cocoa starts.
+        const ProcessSerialNumber self{0, kCurrentProcess};
+        TransformProcessType(&self, kProcessTransformToBackgroundApplication);
+    }
+#endif
+    return wxApp::Initialize(argc, argv);
+}
+
+bool c_MyApp::OSXIsGUIApplication()
+{
+    // without this, wxWidgets would request a Dock icon and take the focus also in a headless run
+    return !GetHeadlessScriptPath().has_value();
+}
+#endif
+
+int c_MyApp::OnRun()
+{
+#if ENABLE_SCRIPTING
+    if (m_HeadlessScript)
+    {
+        wxApp::OnRun();
+        return m_HeadlessScript->Succeeded() ? 0 : 1;
+    }
+#endif
+    return wxApp::OnRun();
+}
+
 bool c_MyApp::OnInit()
 {
+    const auto headlessScriptPath = GetHeadlessScriptPath();
+    if (headlessScriptPath.has_value() && headlessScriptPath->empty())
+    {
+        std::cerr << "usage: imppg --run-script <file.lua>" << std::endl;
+        return false;
+    }
+
 #if USE_FREEIMAGE
     FreeImage_Initialise();
 #endif
@@ -77,7 +140,7 @@ bool c_MyApp::OnInit()
     m_AppConfig = new wxFileConfig("imppg", wxEmptyString, wxEmptyString, wxEmptyString, wxCONFIG_USE_LOCAL_FILE);
     Configuration::Initialize(m_AppConfig);
 
-    if (Configuration::OpenGLInitIncomplete)
+    if (Configuration::OpenGLInitIncomplete && !headlessScriptPath.has_value())
     {
         wxMessageBox(_("OpenGL back end failed to initialize when ImPPG was last started. Reverting to CPU + bitmaps mode."), _("Warning"), wxICON_WARNING | wxOK);
         Configuration::ProcessingBackEnd = BackEnd::CPU_AND_BITMAPS;
@@ -128,6 +191,14 @@ bool c_MyApp::OnInit()
         Log::Print(wxString("\n") + wxDateTime::Now().FormatISOCombined(' ') + " ------------ IMPPG STARTED ------------\n\n", false);
     }
 
+#if ENABLE_SCRIPTING
+    if (headlessScriptPath.has_value())
+    {
+        m_HeadlessScript = std::make_unique<scripting::HeadlessScript>();
+        return m_HeadlessScript->Start(*headlessScriptPath);
+    }
+#endif
+
     Cursors::InitCursors();
     wxToolTip::Enable(true);
     c_MainWindow* mainWnd = new c_MainWindow();
@@ -143,6 +214,10 @@ bool c_MyApp::OnInit()
 
 int c_MyApp::OnExit()
 {
+#if ENABLE_SCRIPTING
+    m_HeadlessScript.reset(); // contained threads must be destroyed before wxWidgets shuts down
+#endif
+
     if (m_LogStream)
     {
         Log::Print("Exiting\n");
